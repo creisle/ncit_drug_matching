@@ -188,11 +188,11 @@ TEST_CASE_MATCHES = [
 @pytest.mark.parametrize("drug1,drug2", TEST_CASE_MATCHES)
 def test_match_drugs(drug1, drug2, ncit_graph):
     df = pd.DataFrame.from_records([{"col1": drug1, "col2": drug2}])
-    df["drug_match"] = match_drugs(df, "col1", "col2", ncit_graph, store=False, ignore_cache=True)
+    df["drug_match"] = match_drugs(df, "col1", "col2", ncit_graph)
 
     assert df["drug_match"].all()
 
-    df["drug_match"] = match_drugs(df, "col2", "col1", ncit_graph, store=False, ignore_cache=True)
+    df["drug_match"] = match_drugs(df, "col2", "col1", ncit_graph)
 
     assert df["drug_match"].all()
 
@@ -203,16 +203,12 @@ DIRECTIONAL_MATCHES = [("mTOR Inhibitor [C2201]", "temsirolimus [c1844]")]
 @pytest.mark.parametrize("drug1,drug2", DIRECTIONAL_MATCHES)
 def test_match_drugs_directional(drug1, drug2, ncit_graph):
     df = pd.DataFrame.from_records([{"col1": drug1, "col2": drug2}])
-    df["drug_match"] = match_drugs(
-        df, "col1", "col2", ncit_graph, directional=True, store=False, ignore_cache=True
-    )
+    df["drug_match"] = match_drugs(df, "col1", "col2", ncit_graph, directional=True)
 
     assert df["drug_match"].all()
 
     df = pd.DataFrame.from_records([{"col1": drug2, "col2": drug1}])
-    df["drug_match"] = match_drugs(
-        df, "col1", "col2", ncit_graph, directional=True, store=False, ignore_cache=True
-    )
+    df["drug_match"] = match_drugs(df, "col1", "col2", ncit_graph, directional=True)
 
     assert not df["drug_match"].any()
 
@@ -223,7 +219,7 @@ DIRECT_MATCHES = [("temsirolimus [c1844]", "temsirolimus regimen [c160123]")]
 @pytest.mark.parametrize("drug1,drug2", DIRECT_MATCHES)
 def test_match_drugs_direct(drug1, drug2, ncit_graph):
     df = pd.DataFrame.from_records([{"col1": drug1, "col2": drug2}])
-    df["drug_match"] = match_drugs(df, "col1", "col2", ncit_graph, no_tree=True, store=False)
+    df["drug_match"] = match_drugs(df, "col1", "col2", ncit_graph, no_tree=True)
 
     assert df["drug_match"].all()
 
@@ -264,7 +260,7 @@ NOMATCH_TEST_CASES = [
 @pytest.mark.parametrize("drug1,drug2", NOMATCH_TEST_CASES)
 def test_nomatch_drugs(drug1, drug2, ncit_graph):
     df = pd.DataFrame.from_records([{"col1": drug1, "col2": drug2}])
-    df["drug_match"] = match_drugs(df, "col1", "col2", ncit_graph, store=False, ignore_cache=True)
+    df["drug_match"] = match_drugs(df, "col1", "col2", ncit_graph)
 
     assert not df["drug_match"].any()
 
@@ -298,7 +294,7 @@ NAME_TEST_CASE_MATCHES = [
 def test_name_match_drugs(drug1, drug2):
     ncit = MockNCItGraph()
     df = pd.DataFrame.from_records([{"col1": drug1, "col2": drug2}])
-    df["drug_match"] = match_drugs(df, "col1", "col2", ncit, store=False, ignore_cache=True)
+    df["drug_match"] = match_drugs(df, "col1", "col2", ncit)
 
     assert df["drug_match"].all()
 
@@ -314,9 +310,7 @@ def test_name_match_drugs(drug1, drug2):
 )
 def test_match_drugs_non_enforce(drug1, drug2, ncit_graph):
     df = pd.DataFrame.from_records([{"col1": drug1, "col2": drug2}])
-    df["drug_match"] = match_drugs(
-        df, "col1", "col2", ncit_graph, enforce_combinations=False, store=False, ignore_cache=True
-    )
+    df["drug_match"] = match_drugs(df, "col1", "col2", ncit_graph, enforce_combinations=False)
 
     assert df["drug_match"].all()
 

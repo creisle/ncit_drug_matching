@@ -12,12 +12,16 @@ def filter_code_names(names: Iterable[str], codes: set[str]):
 
 
 class NCItGraph:
-    def __init__(self, filename=None, *, cache_dir=None):
+    def __init__(self, filename=None, *, cache_dir=None, ncit_version=None):
         """Load a drug graph from an explicit filename or prepare it in the configured cache."""
         if filename is None:
             from .cache import ensure_graph_file
 
-            filename = str(ensure_graph_file(cache_dir))
+            filename = str(ensure_graph_file(cache_dir, ncit_version))
+        from .cache import read_build_metadata
+
+        self.build_metadata = read_build_metadata(filename)
+        self.ncit_version = self.build_metadata.get("ncit_version") if self.build_metadata else None
         self.filename = filename
         self.md5checksum = None
         df = read_jsonl(filename)

@@ -7,10 +7,13 @@ poetry install
 poetry run ncit-drug-matching-build
 ```
 
-The first build downloads the NCI Thesaurus OWL and FLAT archives and prepares
-`Thesaurus.preprocessed.graph.jsonl.gz`. The cache retains the source files and
-completed graph; temporary archives and build intermediates are removed.
-Building can take substantial time and memory. Subsequent calls reuse the graph.
+With no version specified, the build uses the newest recorded cached release
+and logs a warning identifying it. If no recorded release is cached, it resolves
+the latest NCIT release from NCI and downloads both version-specific archives. It prepares
+`Thesaurus.preprocessed.graph.jsonl.gz`. Each release has its own cache
+subdirectory containing the source files and completed graph; temporary archives and build intermediates are removed.
+Building can take substantial time and memory. A graph already cached for the
+selected release is reused.
 
 ## Configure the cache
 
@@ -38,8 +41,36 @@ poetry run ncit-drug-matching-build
 python -m ncit_drug_matching.cache --cache-dir /path/to/cache --print-cache-dir
 ```
 
-Paths support `~`. The package reuses existing files and does not check for new
-NCIT releases automatically. Use a new cache directory to build another release.
+Paths support `~`. The printed directory is the cache root. Each NCIT release
+is stored beneath it, for example `<cache>/26.02d/`.
+
+## Select an NCIT release
+
+```bash
+poetry run ncit-drug-matching-build --ncit-version 26.02d
+```
+
+Omitting `--ncit-version` uses the newest recorded cached release without network
+access and logs a warning. If none is cached, it checks NCI for the latest release.
+Use `--ncit-version latest` explicitly to check NCI for updates even when a release
+is already cached:
+
+```bash
+poetry run ncit-drug-matching-build --ncit-version latest
+```
+
+An explicit release uses its cached graph without network access; downloading or
+building occurs only when needed. Different releases coexist in the same cache.
+The same defaults apply to `NCItGraph()`, `ensure_graph_file()`, and `download_ncit()`.
+
+Each completed build records the exact NCIT version, package version, UTC build
+time, source URLs and SHA-256 checksums, and graph SHA-256 checksum in `build.json`.
+Input checksums cover the extracted OWL and FLAT files. The OWL version declaration
+is checked against the selected release. `sources.json` records downloaded inputs.
+
+Graphs without build metadata have an unknown NCIT version (`None`). Supply their
+filename explicitly to load them; no release is inferred from their directory or
+filename.
 
 ## Python usage
 
@@ -48,8 +79,10 @@ from ncit_drug_matching.cache import get_cache_dir, ensure_graph_file
 from ncit_drug_matching.graph import NCItGraph
 
 print(get_cache_dir())
-graph_file = ensure_graph_file(cache_dir="/path/to/cache")
-ncit = NCItGraph(cache_dir="/path/to/cache")
+graph_file = ensure_graph_file(cache_dir="/path/to/cache", ncit_version="26.02d")
+ncit = NCItGraph(cache_dir="/path/to/cache", ncit_version="26.02d")
+print(ncit.ncit_version)
+print(ncit.build_metadata)
 ```
 
 `NCItGraph()` prepares and loads the graph in the configured cache. An explicit
@@ -65,12 +98,15 @@ poetry run pytest -m "not integration"
 ```
 
 The `integration` marker selects tests against the full graph in the configured
-cache. These tests skip when that file is absent; tests never download or build
-full NCIT data automatically.
+cache. By default, they select the newest recorded cached release, or an
+unversioned cached graph if no recorded release exists. These tests skip when
+no graph is available; tests never download or build full NCIT data automatically.
 
 ```bash
 poetry run ncit-drug-matching-build
 poetry run pytest -m integration
+# Select one exact cached release
+poetry run pytest -m integration --ncit-version 26.02d
 ```
 
 `poetry run pytest` runs regular tests and any available integration tests.
