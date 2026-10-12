@@ -1,0 +1,10 @@
+.venv
+_pycache__
+.pytest_cache
+.ruff_cache
+*.pyc
+tarball_pkg.sh
+ncit_drug_matching.tar.gz
+data
+.vscode
+.coverage
