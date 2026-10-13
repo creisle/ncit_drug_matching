@@ -1,6 +1,8 @@
 import pytest
 
 from ncit_drug_matching.parse_therapy import (
+    StandardizedTherapy,
+    TherapyComponent,
     expand_therapy_aliases,
     generate_ancestors,
     generate_children,
@@ -11,399 +13,925 @@ from ncit_drug_matching.parse_therapy import (
 )
 
 TEST_CASES = [
-    [
+    (
         "PRMT5 inhibitor / MAT2A inhibitor (e.g., AMG 193, IDE397)",
-        [{"PRMT5 inhibitor", "MAT2A inhibitor", "AMG 193", "IDE397"}],
-    ],
-    ["13-deoxydoxorubicin [1S9VO1DQG5]", [{"13-deoxydoxorubicin", "1S9VO1DQG5"}]],
-    ["3-dimensional radiation therapy [c16035]", [["c16035", "3-dimensional radiation therapy"]]],
-    ["ABL1 inhibitor + PLK1 inhibitor", [["ABL1 inhibitor"], ["PLK1 inhibitor"]]],
-    ["ATR Kinase Inhibitor BAY1895344 [c146807]", [["ATR Kinase Inhibitor BAY1895344", "c146807"]]],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"AMG 193", "IDE397", "MAT2A inhibitor", "PRMT5 inhibitor"})
+                ),
+            )
+        ),
+    ),
+    (
+        "13-deoxydoxorubicin [1S9VO1DQG5]",
+        StandardizedTherapy((TherapyComponent(frozenset({"13-deoxydoxorubicin", "1S9VO1DQG5"})),)),
+    ),
+    (
+        "3-dimensional radiation therapy [c16035]",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"3-dimensional radiation therapy", "c16035"})),)
+        ),
+    ),
+    (
+        "ABL1 inhibitor + PLK1 inhibitor",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"ABL1 inhibitor"})),
+                TherapyComponent(frozenset({"PLK1 inhibitor"})),
+            )
+        ),
+    ),
+    (
+        "ATR Kinase Inhibitor BAY1895344 [c146807]",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"ATR Kinase Inhibitor BAY1895344", "c146807"})),)
+        ),
+    ),
+    (
         "Anti-HLA-A2-MAGE-A4/Anti-CD3 Bispecific Antibody RO7444973",
-        [["Anti-HLA-A2-MAGE-A4/Anti-CD3 Bispecific Antibody RO7444973"]],
-    ],
-    ["Atezolizumab + Cobimetinib/Vemurafenib", [["Atezolizumab"], ["Cobimetinib", "Vemurafenib"]]],
-    ["BAY 1895344 + niraparib", [["BAY 1895344"], ["niraparib"]]],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"Anti-HLA-A2-MAGE-A4/Anti-CD3 Bispecific Antibody RO7444973"})
+                ),
+            )
+        ),
+    ),
+    (
+        "Atezolizumab + Cobimetinib/Vemurafenib",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"Atezolizumab"})),
+                TherapyComponent(frozenset({"Cobimetinib", "Vemurafenib"})),
+            )
+        ),
+    ),
+    (
+        "BAY 1895344 + niraparib",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"BAY 1895344"})),
+                TherapyComponent(frozenset({"niraparib"})),
+            )
+        ),
+    ),
+    (
         "CBP/beta-catenin Antagonist PRI-724 [c95894]",
-        [["c95894", "CBP/beta-catenin Antagonist PRI-724"]],
-    ],
-    [
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"CBP/beta-catenin Antagonist PRI-724", "c95894"})),)
+        ),
+    ),
+    (
         "CDK4/6 inhibitor + PI3K/mTOR inhibitor",
-        [
-            ["CDK4/6 inhibitor", "CDK4 inhibitor", "CDK6 inhibitor"],
-            ["PI3K/mTOR inhibitor", "PI3K inhibitor", "mTOR inhibitor"],
-        ],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"CDK4 inhibitor", "CDK4/6 inhibitor", "CDK6 inhibitor"})
+                ),
+                TherapyComponent(
+                    frozenset({"PI3K inhibitor", "PI3K/mTOR inhibitor", "mTOR inhibitor"})
+                ),
+            )
+        ),
+    ),
+    (
         "DNA Plasmid-encoding Interleukin-12/HPV DNA Plasmids Therapeutic Vaccine MEDI0457 [c123919]",
-        [
-            [
-                "DNA Plasmid-encoding Interleukin-12/HPV DNA Plasmids Therapeutic Vaccine MEDI0457",
-                "c123919",
-            ]
-        ],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "DNA Plasmid-encoding Interleukin-12/HPV DNA Plasmids Therapeutic Vaccine MEDI0457",
+                            "c123919",
+                        }
+                    )
+                ),
+            )
+        ),
+    ),
+    (
         "PI3K inhibitor + MEK inhibitor + mTORC1/2 inhibitor",
-        [
-            ["PI3K inhibitor"],
-            ["MEK inhibitor"],
-            ["mTORC1/2 inhibitor", "mTORC1 inhibitor", "mTORC2 inhibitor"],
-        ],
-    ],
-    ["abl kinase inhibitor (broad)", [["abl kinase inhibitor"]]],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"PI3K inhibitor"})),
+                TherapyComponent(frozenset({"MEK inhibitor"})),
+                TherapyComponent(
+                    frozenset({"mTORC1 inhibitor", "mTORC1/2 inhibitor", "mTORC2 inhibitor"})
+                ),
+            )
+        ),
+    ),
+    (
+        "abl kinase inhibitor (broad)",
+        StandardizedTherapy((TherapyComponent(frozenset({"abl kinase inhibitor"})),)),
+    ),
+    (
         "afatinib + rapamycin [DB08916 + RAPAMYCIN]",
-        [["afatinib", "DB08916"], ["rapamycin", "RAPAMYCIN"]],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"DB08916", "afatinib"})),
+                TherapyComponent(frozenset({"RAPAMYCIN", "rapamycin"})),
+            )
+        ),
+    ),
+    (
         "amivantamab + lazertinib + carboplatin + pemetrexed",
-        [["amivantamab"], ["lazertinib"], ["carboplatin"], ["pemetrexed"]],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"amivantamab"})),
+                TherapyComponent(frozenset({"lazertinib"})),
+                TherapyComponent(frozenset({"carboplatin"})),
+                TherapyComponent(frozenset({"pemetrexed"})),
+            )
+        ),
+    ),
+    (
         "anti-TIM3/anti-PD-1 bispecific targeted therapies",
-        [["anti-TIM3/anti-PD-1 bispecific inhibitor"]],
-    ],
-    [
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"anti-TIM3/anti-PD-1 bispecific inhibitor"})),)
+        ),
+    ),
+    (
         "bevacizumab + lapatinib + trastuzumab [DB00072 + DB00112 + DB01259]",
-        [["bevacizumab", "DB00072"], ["lapatinib", "DB00112"], ["DB01259", "trastuzumab"]],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"DB00072", "bevacizumab"})),
+                TherapyComponent(frozenset({"DB00112", "lapatinib"})),
+                TherapyComponent(frozenset({"DB01259", "trastuzumab"})),
+            )
+        ),
+    ),
+    (
         "BRAF inhibitor + MEK inhibitor (e.g., dabrafenib+trametinib)",
-        [{"BRAF inhibitor", "dabrafenib"}, {"MEK inhibitor", "trametinib"}],
-    ],
-    ["dabrafenib+trametinib", [{"dabrafenib"}, {"trametinib"}]],
-    ["CA9 inhibitor (e.g., SLC-0111 + gemcitabine)", [{"CA9 inhibitor"}]],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"BRAF inhibitor", "dabrafenib"})),
+                TherapyComponent(frozenset({"MEK inhibitor", "trametinib"})),
+            )
+        ),
+    ),
+    (
+        "dabrafenib+trametinib",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"dabrafenib"})),
+                TherapyComponent(frozenset({"trametinib"})),
+            )
+        ),
+    ),
+    (
+        "CA9 inhibitor (e.g., SLC-0111 + gemcitabine)",
+        StandardizedTherapy((TherapyComponent(frozenset({"CA9 inhibitor"})),)),
+    ),
+    (
         "EGFR inhibitor (pan-ERBB TKI; e.g., afatinib)",
-        [{"EGFR inhibitor", "pan-ERBB TKI", "afatinib"}],
-    ],
-    [
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"EGFR inhibitor", "afatinib", "pan-ERBB TKI"})),)
+        ),
+    ),
+    (
         "mTORC1/2 inhibitor (e.g., sapanisertib/onatasertib)",
-        [
-            {
-                "mTORC1/2 inhibitor",
-                "sapanisertib",
-                "onatasertib",
-                "mTORC1 inhibitor",
-                "mTORC2 inhibitor",
-            }
-        ],
-    ],
-    ["SMAC mimetic (e.g., GDC-0152 class)", [{"SMAC mimetic", "GDC-0152"}]],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "mTORC1 inhibitor",
+                            "mTORC1/2 inhibitor",
+                            "mTORC2 inhibitor",
+                            "onatasertib",
+                            "sapanisertib",
+                        }
+                    )
+                ),
+            )
+        ),
+    ),
+    (
+        "SMAC mimetic (e.g., GDC-0152 class)",
+        StandardizedTherapy((TherapyComponent(frozenset({"GDC-0152", "SMAC mimetic"})),)),
+    ),
+    (
         "FGFR inhibitor (FGFR3-directed; e.g., LOXO-435 / LY3866288)",
-        [["FGFR inhibitor", "FGFR3-directed", "LOXO-435", "LY3866288"]],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"FGFR inhibitor", "FGFR3-directed", "LOXO-435", "LY3866288"})
+                ),
+            )
+        ),
+    ),
+    (
         "EGFR TKI (gefitinib/erlotinib/afatinib)",
-        [["EGFR TKI", "gefitinib", "erlotinib", "afatinib"]],
-    ],
-    ["alpha-1 adrenergic antagonist (class)", [["alpha-1 adrenergic antagonist"]]],
-    [
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"EGFR TKI", "afatinib", "erlotinib", "gefitinib"})),)
+        ),
+    ),
+    (
+        "alpha-1 adrenergic antagonist (class)",
+        StandardizedTherapy((TherapyComponent(frozenset({"alpha-1 adrenergic antagonist"})),)),
+    ),
+    (
         "anti-angiogenic therapy (VEGF/VEGFR targeting)",
-        [["anti-angiogenic therapy", "VEGF/VEGFR inhibitor", "VEGFR inhibitor", "VEGF inhibitor"]],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "VEGF inhibitor",
+                            "VEGF/VEGFR inhibitor",
+                            "VEGFR inhibitor",
+                            "anti-angiogenic therapy",
+                        }
+                    )
+                ),
+            )
+        ),
+    ),
+    (
         "pan-RAF/RAF-MEK pathway inhibitor trial options",
-        [
-            [
-                "pan-RAF/RAF-MEK pathway inhibitor regimen",
-                "pan-RAF pathway inhibitor regimen",
-                "pan-RAF-MEK pathway inhibitor regimen",
-            ]
-        ],
-    ],
-    ["CodeBreaK 101 (sotorasib combinations)", [["CodeBreaK 101", "sotorasib regimen"]]],
-    ["MDM2 inhibitor strategies", [["MDM2 inhibitor regimen"]]],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "pan-RAF pathway inhibitor regimen",
+                            "pan-RAF-MEK pathway inhibitor regimen",
+                            "pan-RAF/RAF-MEK pathway inhibitor regimen",
+                        }
+                    )
+                ),
+            ),
+            allow_additional_components=True,
+        ),
+    ),
+    (
+        "CodeBreaK 101 (sotorasib combinations)",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"CodeBreaK 101", "sotorasib regimen"})),),
+            allow_additional_components=True,
+        ),
+    ),
+    (
+        "MDM2 inhibitor strategies",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"MDM2 inhibitor regimen"})),),
+            allow_additional_components=True,
+        ),
+    ),
+    (
         "PI3K/AKT/mTOR pathway inhibition",
-        [
-            [
-                "PI3K/AKT/mTOR pathway inhibitor",
-                "PI3K pathway inhibitor",
-                "AKT pathway inhibitor",
-                "mTOR pathway inhibitor",
-            ]
-        ],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "AKT pathway inhibitor",
+                            "PI3K pathway inhibitor",
+                            "PI3K/AKT/mTOR pathway inhibitor",
+                            "mTOR pathway inhibitor",
+                        }
+                    )
+                ),
+            )
+        ),
+    ),
+    (
         "MDM2/MDM4-pathway targeting (trial)",
-        [["MDM2/MDM4-pathway inhibitor", "MDM2 pathway inhibitor", "MDM4 pathway inhibitor"]],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "MDM2 pathway inhibitor",
+                            "MDM2/MDM4-pathway inhibitor",
+                            "MDM4 pathway inhibitor",
+                        }
+                    )
+                ),
+            )
+        ),
+    ),
+    (
         "PI3K/AKT/mTOR pathway inhibitor (class)",
-        [
-            [
-                "PI3K/AKT/mTOR pathway inhibitor",
-                "PI3K pathway inhibitor",
-                "AKT pathway inhibitor",
-                "mTOR pathway inhibitor",
-            ]
-        ],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "AKT pathway inhibitor",
+                            "PI3K pathway inhibitor",
+                            "PI3K/AKT/mTOR pathway inhibitor",
+                            "mTOR pathway inhibitor",
+                        }
+                    )
+                ),
+            )
+        ),
+    ),
+    (
         "PD-1/PD-L1 inhibitor monotherapy",
-        [["PD-1/PD-L1 inhibitor", "PD-1 inhibitor", "PD-L1 inhibitor"]],
-    ],
-    ["endocrine therapy [c15445] (general)", [["endocrine therapy", "c15445"]]],
-    ["egfr/her2 inhibitor (broad)", [["egfr/her2 inhibitor", "egfr inhibitor", "her2 inhibitor"]]],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"PD-1 inhibitor", "PD-1/PD-L1 inhibitor", "PD-L1 inhibitor"})
+                ),
+            )
+        ),
+    ),
+    (
+        "endocrine therapy [c15445] (general)",
+        StandardizedTherapy((TherapyComponent(frozenset({"c15445", "endocrine therapy"})),)),
+    ),
+    (
+        "egfr/her2 inhibitor (broad)",
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"egfr inhibitor", "egfr/her2 inhibitor", "her2 inhibitor"})
+                ),
+            )
+        ),
+    ),
+    (
         "anti–PD-1/PD-L1 checkpoint inhibitor",
-        [
-            {
-                "anti-PD-1/PD-L1 checkpoint inhibitor",
-                "anti-PD-L1 checkpoint inhibitor",
-                "anti-PD-1 checkpoint inhibitor",
-            }
-        ],
-    ],
-    ["Docetaxel [c1526] + Verteporfin", [{"Docetaxel", "c1526"}, {"Verteporfin"}]],
-    ["rasmutli(on) inhibitor rmc-6236 [c188048]", [{"rasmutli(on) inhibitor rmc-6236", "c188048"}]],
-    ["hpv16 e7(12-20) peptide vaccine [c2419]", [{"hpv16 e7(12-20) peptide vaccine", "c2419"}]],
-    ["carboplatin/pemetrexed [c136284]", [{"c136284", "pemetrexed", "carboplatin"}]],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "anti-PD-1 checkpoint inhibitor",
+                            "anti-PD-1/PD-L1 checkpoint inhibitor",
+                            "anti-PD-L1 checkpoint inhibitor",
+                        }
+                    )
+                ),
+            )
+        ),
+    ),
+    (
+        "Docetaxel [c1526] + Verteporfin",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"Docetaxel", "c1526"})),
+                TherapyComponent(frozenset({"Verteporfin"})),
+            )
+        ),
+    ),
+    (
+        "rasmutli(on) inhibitor rmc-6236 [c188048]",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"c188048", "rasmutli(on) inhibitor rmc-6236"})),)
+        ),
+    ),
+    (
+        "hpv16 e7(12-20) peptide vaccine [c2419]",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"c2419", "hpv16 e7(12-20) peptide vaccine"})),)
+        ),
+    ),
+    (
+        "carboplatin/pemetrexed [c136284]",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"c136284", "carboplatin", "pemetrexed"})),)
+        ),
+    ),
+    (
         "BRAF Inhibitor [c155322] (class) +- MEK inhibitor",
-        [{"BRAF Inhibitor", "c155322"}, {"BRAF Inhibitor", "c155322", "MEK inhibitor"}],
-    ],
-    [
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"BRAF Inhibitor", "c155322"})),
+                TherapyComponent(frozenset({"MEK inhibitor"}), optional=True),
+            )
+        ),
+    ),
+    (
         "HER2-directed therapy (small molecule)",
-        [
-            {"HER2-directed therapy"}
-        ],  # NCIt doesn't have a mapping we can exploit for this as of yet
-    ],
-    [
+        StandardizedTherapy((TherapyComponent(frozenset({"HER2-directed therapy"})),)),
+    ),
+    (
         "dabrafenib/trametinib regimen [c154325]",
-        [
-            {"dabrafenib/trametinib regimen", "c154325", "dabrafenib"},
-            {"dabrafenib/trametinib regimen", "c154325", "trametinib"},
-        ],
-    ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"c154325", "dabrafenib", "dabrafenib/trametinib regimen"})
+                ),
+                TherapyComponent(
+                    frozenset({"c154325", "dabrafenib/trametinib regimen", "trametinib"})
+                ),
+            )
+        ),
+    ),
     (
         "immune checkpoint inhibitor combination (anti–LAG-3 + anti–PD-1)",
-        [
-            {"immune checkpoint inhibitor regimen", "anti-LAG-3"},
-            {"immune checkpoint inhibitor regimen", "anti-PD-1"},
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"anti-LAG-3", "immune checkpoint inhibitor regimen"})),
+                TherapyComponent(frozenset({"anti-PD-1", "immune checkpoint inhibitor regimen"})),
+            )
+        ),
     ),
     (
         "CDK4/6 inhibitor-based combinations",
-        [{"CDK4/6 inhibitor regimen", "CDK4 inhibitor regimen", "CDK6 inhibitor regimen"}],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "CDK4 inhibitor regimen",
+                            "CDK4/6 inhibitor regimen",
+                            "CDK6 inhibitor regimen",
+                        }
+                    )
+                ),
+            ),
+            allow_additional_components=True,
+        ),
     ),
-    ("CDK4/6 inhibitor (broad)", [{"CDK4/6 inhibitor", "CDK4 inhibitor", "CDK6 inhibitor"}]),
-    ("HPV16 therapeutic vaccine strategies", [{"HPV16 therapeutic vaccine regimen"}]),
-    ("anti-HER2 therapy (e.g., trastuzumab-based)", [{"anti-HER2 therapy", "trastuzumab regimen"}]),
+    (
+        "CDK4/6 inhibitor (broad)",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"CDK4 inhibitor", "CDK4/6 inhibitor", "CDK6 inhibitor"})),)
+        ),
+    ),
+    (
+        "HPV16 therapeutic vaccine strategies",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"HPV16 therapeutic vaccine regimen"})),),
+            allow_additional_components=True,
+        ),
+    ),
+    (
+        "anti-HER2 therapy (e.g., trastuzumab-based)",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"anti-HER2 therapy", "trastuzumab regimen"})),),
+            allow_additional_components=True,
+        ),
+    ),
     (
         "hpv16/18 e6/e7 dna vaccine",
-        [{"hpv16 e6/e7 dna vaccine", "hpv16/18 e6/e7 dna vaccine", "hpv18 e6/e7 dna vaccine"}],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "hpv16 e6/e7 dna vaccine",
+                            "hpv16/18 e6/e7 dna vaccine",
+                            "hpv18 e6/e7 dna vaccine",
+                        }
+                    )
+                ),
+            )
+        ),
     ),
     (
         "veliparib | doxorubicin | multiple chemotherapeutics",
-        [{"veliparib", "doxorubicin", "chemotherapeutics"}],
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"chemotherapeutics", "doxorubicin", "veliparib"})),)
+        ),
     ),
     (
         "autologous cd8+ and cd4+ engineered t cell receptor",
-        [{"autologous cd8+ and cd4+ engineered t cell receptor"}],
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"autologous cd8+ and cd4+ engineered t cell receptor"})),)
+        ),
     ),
     (
         "her2-directed therapy - trastuzumab, pertuzumab, tucatinib, neratinib, trastuzumab-deruxtecan",
-        [
-            {
-                "her2-directed therapy",
-                "trastuzumab",
-                "pertuzumab",
-                "tucatinib",
-                "neratinib",
-                "trastuzumab-deruxtecan",
-            }
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "her2-directed therapy",
+                            "neratinib",
+                            "pertuzumab",
+                            "trastuzumab",
+                            "trastuzumab-deruxtecan",
+                            "tucatinib",
+                        }
+                    )
+                ),
+            )
+        ),
     ),
-    ("pd-1 blockade - pembrolizumab", [{"pd-1 blockade", "pembrolizumab"}]),
+    (
+        "pd-1 blockade - pembrolizumab",
+        StandardizedTherapy((TherapyComponent(frozenset({"pd-1 blockade", "pembrolizumab"})),)),
+    ),
     (
         "FGFR4 inhibitor (fisogatinib/BLU-554 class)",
-        [{"FGFR4 inhibitor", "fisogatinib", "BLU-554"}],
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"BLU-554", "FGFR4 inhibitor", "fisogatinib"})),)
+        ),
     ),
     (
         "pkmyt1 inhibitor +/- atr inhibitor",
-        [{"pkmyt1 inhibitor"}, {"pkmyt1 inhibitor", "atr inhibitor"}],
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"pkmyt1 inhibitor"})),
+                TherapyComponent(frozenset({"atr inhibitor"}), optional=True),
+            )
+        ),
     ),
     (
         "KRAS G12C inhibitor (adagrasib) + EGFR-targeting Agent [C163952]",
-        [
-            {
-                "KRAS G12C inhibitor",
-                "adagrasib",
-                "KRAS G12C inhibitor (adagrasib) + EGFR-targeting Agent",
-                "C163952",
-            },
-            {
-                "EGFR-targeting Agent",
-                "C163952",
-                "KRAS G12C inhibitor (adagrasib) + EGFR-targeting Agent",
-            },
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "C163952",
+                            "KRAS G12C inhibitor",
+                            "KRAS G12C inhibitor (adagrasib) + EGFR-targeting Agent",
+                            "adagrasib",
+                        }
+                    )
+                ),
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "C163952",
+                            "EGFR-targeting Agent",
+                            "KRAS G12C inhibitor (adagrasib) + EGFR-targeting Agent",
+                        }
+                    )
+                ),
+            )
+        ),
     ),
-    ("**cdk4/6 inhibitor**", [{"cdk4/6 inhibitor", "cdk6 inhibitor", "cdk4 inhibitor"}]),
+    (
+        "**cdk4/6 inhibitor**",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"cdk4 inhibitor", "cdk4/6 inhibitor", "cdk6 inhibitor"})),)
+        ),
+    ),
     (
         "PI3K/MTOR pathway (targeted therapy)",
-        [{"PI3K/MTOR pathway inhibitor", "PI3K pathway inhibitor", "MTOR pathway inhibitor"}],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "MTOR pathway inhibitor",
+                            "PI3K pathway inhibitor",
+                            "PI3K/MTOR pathway inhibitor",
+                        }
+                    )
+                ),
+            )
+        ),
     ),
-    ("JAK-STAT (targeted therapy)", [{"JAK inhibitor", "STAT inhibitor", "JAK/STAT inhibitor"}]),
-    ("fgfr inhibitor (targeted)", [{"fgfr inhibitor"}]),
+    (
+        "JAK-STAT (targeted therapy)",
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"JAK inhibitor", "JAK/STAT inhibitor", "STAT inhibitor"})
+                ),
+            )
+        ),
+    ),
+    (
+        "fgfr inhibitor (targeted)",
+        StandardizedTherapy((TherapyComponent(frozenset({"fgfr inhibitor"})),)),
+    ),
     (
         "Decitabine and Cedazuridine [c115102]",
-        [
-            {"Decitabine + Cedazuridine", "Decitabine", "c115102"},
-            {"Decitabine + Cedazuridine", "Cedazuridine", "c115102"},
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"Decitabine", "Decitabine + Cedazuridine", "c115102"})),
+                TherapyComponent(
+                    frozenset({"Cedazuridine", "Decitabine + Cedazuridine", "c115102"})
+                ),
+            )
+        ),
     ),
     (
         "BET inhibitor + Immune checkpoint inhibitor [C143250]",
-        [
-            {"BET inhibitor", "BET inhibitor + Immune checkpoint inhibitor", "C143250"},
-            {
-                "BET inhibitor + Immune checkpoint inhibitor",
-                "Immune checkpoint inhibitor",
-                "C143250",
-            },
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {"BET inhibitor", "BET inhibitor + Immune checkpoint inhibitor", "C143250"}
+                    )
+                ),
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "BET inhibitor + Immune checkpoint inhibitor",
+                            "C143250",
+                            "Immune checkpoint inhibitor",
+                        }
+                    )
+                ),
+            )
+        ),
     ),
     (
         "EGFR-targeting antibodies / EGFR inhibitors",
-        [{"EGFR-targeting antibody", "EGFR inhibitor"}],
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"EGFR inhibitor", "EGFR-targeting antibody"})),)
+        ),
     ),
     (
         "platinum or taxane chemotherapy",
-        [{"taxane chemotherapy", "platinum chemotherapy", "platinum or taxane chemotherapy"}],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "platinum chemotherapy",
+                            "platinum or taxane chemotherapy",
+                            "taxane chemotherapy",
+                        }
+                    )
+                ),
+            )
+        ),
     ),
     (
         "gemcitabine + HDAC Inhibitor [C1946] + ganciclovir",
-        [
-            {"gemcitabine", "gemcitabine + HDAC Inhibitor", "C1946"},
-            {"HDAC Inhibitor", "C1946", "gemcitabine + HDAC Inhibitor"},
-            {"ganciclovir"},
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"C1946", "gemcitabine", "gemcitabine + HDAC Inhibitor"})
+                ),
+                TherapyComponent(
+                    frozenset({"C1946", "HDAC Inhibitor", "gemcitabine + HDAC Inhibitor"})
+                ),
+                TherapyComponent(frozenset({"ganciclovir"})),
+            )
+        ),
     ),
-    ("Pertuzumab + Trastuzumab", [{"Pertuzumab"}, {"Trastuzumab"}]),
+    (
+        "Pertuzumab + Trastuzumab",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"Pertuzumab"})),
+                TherapyComponent(frozenset({"Trastuzumab"})),
+            )
+        ),
+    ),
     (
         "anti-HER2 therapy (trastuzumab + pertuzumab; tucatinib + trastuzumab)",
-        [
-            {"anti-HER2 therapy", "trastuzumab", "tucatinib"},
-            {"anti-HER2 therapy", "pertuzumab", "trastuzumab"},
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"anti-HER2 therapy", "trastuzumab", "tucatinib"})),
+                TherapyComponent(frozenset({"anti-HER2 therapy", "pertuzumab", "trastuzumab"})),
+            )
+        ),
     ),
-    ("trastuzumab + pertuzumab", [{"trastuzumab"}, {"pertuzumab"}]),
+    (
+        "trastuzumab + pertuzumab",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"trastuzumab"})),
+                TherapyComponent(frozenset({"pertuzumab"})),
+            )
+        ),
+    ),
     (
         "RMC-6236 (RAS(ON) multi-selective inhibitor)",
-        [{"RMC-6236", "RAS(ON) multi-selective inhibitor"}],
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"RAS(ON) multi-selective inhibitor", "RMC-6236"})),)
+        ),
     ),
     (
-        "Wnt/\u03b2-catenin pathway inhibitor (investigational)",
-        [
-            {
-                "Wnt/b-catenin pathway inhibitor",
-                "Wnt pathway inhibitor",
-                "b-catenin pathway inhibitor",
-            }
-        ],
+        "Wnt/β-catenin pathway inhibitor (investigational)",
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "Wnt pathway inhibitor",
+                            "Wnt/b-catenin pathway inhibitor",
+                            "b-catenin pathway inhibitor",
+                        }
+                    )
+                ),
+            )
+        ),
     ),
     (
         "**Prexasertib-based strategies (e.g., cisplatin + olaparib + prexasertib)**",
-        [
-            {"Prexasertib regimen", "cisplatin"},
-            {"Prexasertib regimen", "olaparib"},
-            {"Prexasertib regimen", "prexasertib"},
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"Prexasertib regimen", "cisplatin"})),
+                TherapyComponent(frozenset({"Prexasertib regimen", "olaparib"})),
+                TherapyComponent(frozenset({"Prexasertib regimen", "prexasertib"})),
+            )
+        ),
     ),
     (
         "RAS/MAPK pathway inhibitor strategy (SHP2/SOS1/pan-RAS(ON)/RAF/MEK/dual RAF-MEK classes)",
-        [
-            {
-                "RAS/MAPK pathway inhibitor regimen",
-                "MAPK pathway inhibitor regimen",
-                "RAS pathway inhibitor regimen",
-                "SHP2/SOS1/pan-RAS(ON)/RAF/MEK/dual RAF-MEK classes",
-            }
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "MAPK pathway inhibitor regimen",
+                            "RAS pathway inhibitor regimen",
+                            "RAS/MAPK pathway inhibitor regimen",
+                            "SHP2/SOS1/pan-RAS(ON)/RAF/MEK/dual RAF-MEK classes",
+                        }
+                    )
+                ),
+            ),
+            allow_additional_components=True,
+        ),
     ),
-    ("Pan-HER inhibitors (neratinib-class)", [{"Pan-HER inhibitor", "neratinib"}]),
+    (
+        "Pan-HER inhibitors (neratinib-class)",
+        StandardizedTherapy((TherapyComponent(frozenset({"Pan-HER inhibitor", "neratinib"})),)),
+    ),
     (
         "Poly(ADP-ribose) polymerase inhibitor (PARP inhibitor)",
-        [{"Poly(ADP-ribose) polymerase inhibitor", "PARP inhibitor"}],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"PARP inhibitor", "Poly(ADP-ribose) polymerase inhibitor"})
+                ),
+            )
+        ),
     ),
     (
         "RAS/MAPK pathway inhibition strategies",
-        [
-            {
-                "RAS/MAPK pathway inhibitor regimen",
-                "MAPK pathway inhibitor regimen",
-                "RAS pathway inhibitor regimen",
-            }
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "MAPK pathway inhibitor regimen",
+                            "RAS pathway inhibitor regimen",
+                            "RAS/MAPK pathway inhibitor regimen",
+                        }
+                    )
+                ),
+            ),
+            allow_additional_components=True,
+        ),
     ),
-    ("TRK inhibitor (class)", [{"TRK inhibitor"}]),
+    (
+        "TRK inhibitor (class)",
+        StandardizedTherapy((TherapyComponent(frozenset({"TRK inhibitor"})),)),
+    ),
     (
         "Pan-ERBB tyrosine kinase inhibitor / exon 20 inhibitor strategies",
-        [{"Pan-ERBB tyrosine kinase inhibitor", "exon 20 inhibitor regimen"}],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset({"Pan-ERBB tyrosine kinase inhibitor", "exon 20 inhibitor regimen"})
+                ),
+            ),
+            allow_additional_components=True,
+        ),
     ),
-    ("[IGF pathway-directed approaches", [{"[IGF pathway inhibitor regimen"}]),
-    ("HER2 tyrosine kinase inhibitor", [{"HER2 tyrosine kinase inhibitor"}]),
+    (
+        "[IGF pathway-directed approaches",
+        StandardizedTherapy(
+            (TherapyComponent(frozenset({"[IGF pathway inhibitor regimen"})),),
+            allow_additional_components=True,
+        ),
+    ),
+    (
+        "HER2 tyrosine kinase inhibitor",
+        StandardizedTherapy((TherapyComponent(frozenset({"HER2 tyrosine kinase inhibitor"})),)),
+    ),
     (
         "HER2-Targeted Therapy (Tucatinib + Trastuzumab, Trastuzumab + Pertuzumab, Trastuzumab + Lapatinib, Trastuzumab Deruxtecan, Neratinib)",
-        [
-            {"HER2-inhibitor", "Tucatinib", "Trastuzumab", "Trastuzumab Deruxtecan", "Neratinib"},
-            {
-                "HER2-inhibitor",
-                "Trastuzumab",
-                "Pertuzumab",
-                "Lapatinib",
-                "Trastuzumab Deruxtecan",
-                "Neratinib",
-            },
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "HER2-inhibitor",
+                            "Neratinib",
+                            "Trastuzumab",
+                            "Trastuzumab Deruxtecan",
+                            "Tucatinib",
+                        }
+                    )
+                ),
+                TherapyComponent(
+                    frozenset(
+                        {
+                            "HER2-inhibitor",
+                            "Lapatinib",
+                            "Neratinib",
+                            "Pertuzumab",
+                            "Trastuzumab",
+                            "Trastuzumab Deruxtecan",
+                        }
+                    )
+                ),
+            )
+        ),
     ),
     (
         "MEK inhibitor + CDK4/6 inhibitor (binimetinib + ribociclib)",
-        [
-            {"MEK inhibitor", "binimetinib"},
-            {"CDK4/6 inhibitor", "CDK4 inhibitor", "CDK6 inhibitor", "ribociclib"},
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"MEK inhibitor", "binimetinib"})),
+                TherapyComponent(
+                    frozenset(
+                        {"CDK4 inhibitor", "CDK4/6 inhibitor", "CDK6 inhibitor", "ribociclib"}
+                    )
+                ),
+            )
+        ),
     ),
     (
         "MEK inhibitor + CDK4/6 inhibitor (binimetinib [c1234] + ribociclib)",
-        [
-            {"MEK inhibitor", "binimetinib", "c1234"},
-            {"CDK4/6 inhibitor", "CDK4 inhibitor", "CDK6 inhibitor", "ribociclib"},
-        ],
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"MEK inhibitor", "binimetinib", "c1234"})),
+                TherapyComponent(
+                    frozenset(
+                        {"CDK4 inhibitor", "CDK4/6 inhibitor", "CDK6 inhibitor", "ribociclib"}
+                    )
+                ),
+            )
+        ),
     ),
-]
-TEST_CASES += [
     (
-        f"RMC-6236 + cetuximab {suffix}",
-        [{"RMC-6236"}, {"cetuximab"}, {"mFOLFOX6", "RMC-6236", "cetuximab"}],
-    )
-    for suffix in [
-        "(+- mFOLFOX6)",
-        "(+/- mFOLFOX6)",
-        "( +/- mFOLFOX6 )",
-        "± mFOLFOX6",
-        "+- mFOLFOX6",
-        "+/- mFOLFOX6",
-    ]
+        "RMC-6236 + cetuximab (± mFOLFOX6)",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"RMC-6236"})),
+                TherapyComponent(frozenset({"cetuximab"})),
+                TherapyComponent(frozenset({"mFOLFOX6"}), optional=True),
+            )
+        ),
+    ),
+    (
+        "RMC-6236 + cetuximab (+- mFOLFOX6)",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"RMC-6236"})),
+                TherapyComponent(frozenset({"cetuximab"})),
+                TherapyComponent(frozenset({"mFOLFOX6"}), optional=True),
+            )
+        ),
+    ),
+    (
+        "RMC-6236 + cetuximab (+/- mFOLFOX6)",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"RMC-6236"})),
+                TherapyComponent(frozenset({"cetuximab"})),
+                TherapyComponent(frozenset({"mFOLFOX6"}), optional=True),
+            )
+        ),
+    ),
+    (
+        "RMC-6236 + cetuximab ( +/- mFOLFOX6 )",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"RMC-6236"})),
+                TherapyComponent(frozenset({"cetuximab"})),
+                TherapyComponent(frozenset({"mFOLFOX6"}), optional=True),
+            )
+        ),
+    ),
+    (
+        "RMC-6236 + cetuximab ± mFOLFOX6",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"RMC-6236"})),
+                TherapyComponent(frozenset({"cetuximab"})),
+                TherapyComponent(frozenset({"mFOLFOX6"}), optional=True),
+            )
+        ),
+    ),
+    (
+        "RMC-6236 + cetuximab +- mFOLFOX6",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"RMC-6236"})),
+                TherapyComponent(frozenset({"cetuximab"})),
+                TherapyComponent(frozenset({"mFOLFOX6"}), optional=True),
+            )
+        ),
+    ),
+    (
+        "RMC-6236 + cetuximab +/- mFOLFOX6",
+        StandardizedTherapy(
+            (
+                TherapyComponent(frozenset({"RMC-6236"})),
+                TherapyComponent(frozenset({"cetuximab"})),
+                TherapyComponent(frozenset({"mFOLFOX6"}), optional=True),
+            )
+        ),
+    ),
 ]
 
 
 @pytest.mark.parametrize("input,output", TEST_CASES)
 def test_standardize_therapy_name(input, output):
-
-    obs_output = standardize_therapy_name(input)
-    print(output)
-    print(obs_output)
-    assert len(obs_output) == len(output), f"observed: {obs_output} vs expected: {output}"
-    for term1, term2 in zip(obs_output, output):
-        assert set(term1) == set(term2)
+    """Assert aliases, component optionality, and regimen scope in parsed objects."""
+    assert standardize_therapy_name(input) == output
 
 
 @pytest.mark.parametrize(
@@ -584,3 +1112,32 @@ def test_generate_children(input, expected_children):
 )
 def test_standardize_single_drug_name(input, output):
     assert standardize_single_drug_name(input) == output
+
+
+def test_standardized_therapy_is_immutable():
+    """A cached parse cannot be changed by a caller between matching operations."""
+    from dataclasses import FrozenInstanceError
+
+    parsed = standardize_therapy_name("trastuzumab + cisplatin")
+    assert isinstance(parsed.components, tuple)
+    assert isinstance(parsed.components[0].aliases, frozenset)
+    with pytest.raises(FrozenInstanceError):
+        parsed.allow_additional_components = True
+    with pytest.raises(FrozenInstanceError):
+        parsed.components[0].optional = True
+    assert hash(parsed) == hash(standardize_therapy_name("trastuzumab + cisplatin"))
+
+
+@pytest.mark.parametrize("value", [None, float("nan")])
+def test_missing_therapy_returns_none(value):
+    """Missing input remains missing rather than producing an empty parsed therapy."""
+    assert standardize_therapy_name(value) is None
+
+
+def test_regimen_scope_is_explicit():
+    """A broad regimen accepts additional drugs, but a listed combination stays explicit."""
+    assert standardize_therapy_name("trastuzumab regimen").allow_additional_components
+    assert not standardize_therapy_name("trastuzumab + cisplatin").allow_additional_components
+    explicit = standardize_therapy_name("trastuzumab regimen (trastuzumab + cisplatin)")
+    assert not explicit.allow_additional_components
+    assert len(explicit.components) == 2

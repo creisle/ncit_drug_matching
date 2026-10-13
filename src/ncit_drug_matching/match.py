@@ -6,6 +6,8 @@ import pandas as pd
 
 from .graph import NCItGraph
 from .parse_therapy import (
+    StandardizedTherapy,
+    TherapyComponent,
     expand_therapy_aliases,
     generate_ancestors,
     generate_children,
@@ -29,10 +31,14 @@ def _standardize_no_codes(name: str):
     if not std_drug_name:
         raise ValueError(f"unable to standardize drug name: {name}")
     result = []
-    for part in std_drug_name:
-        part = {d for d in part if not compile_pattern(r"c\d+", flags=re.IGNORECASE).match(d)}
-        result.append(part)
-    return result
+    for component in std_drug_name.components:
+        part = {
+            d
+            for d in component.aliases
+            if not compile_pattern(r"c\d+", flags=re.IGNORECASE).match(d)
+        }
+        result.append(TherapyComponent(frozenset(part), component.optional))
+    return StandardizedTherapy(tuple(result), std_drug_name.allow_additional_components)
 
 
 def _compare_drug_names(drug1: str, drug2: str):
@@ -41,17 +47,25 @@ def _compare_drug_names(drug1: str, drug2: str):
     std1 = _standardize_no_codes(drug1)
     std2 = _standardize_no_codes(drug2)
 
-    for part1 in std1:
+    for component1 in std1.components:
+        if component1.optional:
+            continue
+        part1 = component1.aliases
         matched = False
-        for part2 in std2:
+        for component2 in std2.components:
+            part2 = component2.aliases
             if expand_therapy_aliases(part1) & expand_therapy_aliases(part2):
                 matched = True
                 break
         if not matched:
             return False
-    for part2 in std2:
+    for component2 in std2.components:
+        if component2.optional:
+            continue
+        part2 = component2.aliases
         matched = False
-        for part1 in std1:
+        for component1 in std1.components:
+            part1 = component1.aliases
             if expand_therapy_aliases(part1) & expand_therapy_aliases(part2):
                 matched = True
                 break
@@ -68,7 +82,8 @@ def check_ncit_code_error(input_name: str, ncit: NCItGraph) -> set[str]:
     bad_codes = set()
     matched_codes = set()
 
-    for part in std_therapy_name:
+    for component in std_therapy_name.components:
+        part = component.aliases
         codes = set()
         names = {input_name}
         for name in part:
@@ -123,8 +138,8 @@ def match_drugs(
     # get all drugs in one list
     drug_list = set()
     for std_name in df["std1"].dropna().tolist() + df["std2"].dropna().tolist():
-        for termset in std_name:
-            drug_list.update(termset)
+        for component in std_name.components:
+            drug_list.update(component.aliases)
 
     parent_terms = {}
     child_terms = {}
@@ -155,15 +170,21 @@ def match_drugs(
 
     def _compare_row(drug1_std, drug2_std):
         """Compare one pair of standardized therapy combinations using the surrounding graph mappings."""
+        enforce_drug1 = enforce_combinations and not drug2_std.allow_additional_components
+        enforce_drug2 = enforce_combinations and not drug1_std.allow_additional_components
         drug1_matches = []
-        for drug1 in drug1_std:
+        for component1 in drug1_std.components:
+            if component1.optional and enforce_drug1:
+                continue
+            drug1 = component1.aliases
             matched = False
 
             drug1_alias_terms = ncit.expand_terms(set().union(*[aliases[d] for d in drug1]))
             drug1_kids = set().union(*[child_terms.get(d, set()) for d in drug1])
             drug1_parents = set().union(*[parent_terms.get(d, set()) for d in drug1])
 
-            for drug2 in drug2_std:
+            for component2 in drug2_std.components:
+                drug2 = component2.aliases
                 drug2_alias_terms = ncit.expand_terms(set().union(*[aliases[d] for d in drug2]))
                 drug2_kids = set().union(*[child_terms.get(d, set()) for d in drug2])
                 drug2_parents = set().union(*[parent_terms.get(d, set()) for d in drug2])
@@ -187,18 +208,22 @@ def match_drugs(
 
                 if matched:
                     break
-            if not matched and enforce_combinations:
+            if not matched and enforce_drug1:
                 return False
             drug1_matches.append(bool(matched))
 
         drug2_matches = []
-        for drug2 in drug2_std:
+        for component2 in drug2_std.components:
+            if component2.optional and enforce_drug2:
+                continue
+            drug2 = component2.aliases
             matched = False
             drug2_alias_terms = ncit.expand_terms(set().union(*[aliases[d] for d in drug2]))
             drug2_kids = set().union(*[child_terms.get(d, set()) for d in drug2])
             drug2_parents = set().union(*[parent_terms.get(d, set()) for d in drug2])
 
-            for drug1 in drug1_std:
+            for component1 in drug1_std.components:
+                drug1 = component1.aliases
                 drug1_alias_terms = ncit.expand_terms(set().union(*[aliases[d] for d in drug1]))
                 drug1_kids = set().union(*[child_terms.get(d, set()) for d in drug1])
                 drug1_parents = set().union(*[parent_terms.get(d, set()) for d in drug1])
@@ -221,14 +246,11 @@ def match_drugs(
                     )
                 if matched:
                     break
-            if not matched and enforce_combinations:
+            if not matched and enforce_drug2:
                 return False
             drug2_matches.append(bool(matched))
 
-        if not enforce_combinations:
-            return bool(sum(drug1_matches) > 0 and sum(drug2_matches) > 0)
-
-        return True
+        return any(drug1_matches) and any(drug2_matches)
 
     expanded_children = set()
     result = []
@@ -242,8 +264,8 @@ def match_drugs(
         if not no_tree:
             if not comp:
                 # try expanding the children of drug1 first since drug1 must be a parent of drug2 if directionality is implied
-                for termset in row["std1"]:
-                    for drug in termset:
+                for component in row["std1"].components:
+                    for drug in component.aliases:
                         if drug not in expanded_children:
                             child_terms[drug] = expand_therapy_aliases(
                                 ncit.more_specific(aliases[drug])
@@ -252,8 +274,8 @@ def match_drugs(
                 comp = _compare_row(row["std1"], row["std2"])
                 # if directionality is not implied then we must also expand the children of the second drug
                 if not directional:
-                    for termset in row["std2"]:
-                        for drug in termset:
+                    for component in row["std2"].components:
+                        for drug in component.aliases:
                             if drug not in expanded_children:
                                 child_terms[drug] = expand_therapy_aliases(
                                     ncit.more_specific(aliases[drug])

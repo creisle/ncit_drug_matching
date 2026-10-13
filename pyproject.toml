@@ -33,6 +33,7 @@ build-backend = "poetry.core.masonry.api"
 [tool.isort]
 profile = "black"
 line_length = 100
+split-on-trailing-comma=false
 
 [tool.black]
 line-length = 100
@@ -56,6 +57,7 @@ ignore = ["LOG015"]
 # Ignore all flake8-annotations rules in test files
 "test_*.py" = ["ANN", "S101"]
 "tests/**/*.py" = ["ANN", "S101"]
+
 
 [tool.pyright]
 include = ["."]

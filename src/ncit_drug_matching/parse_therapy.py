@@ -3,10 +3,28 @@ import logging
 import re
 from collections import deque
 from collections.abc import Iterable
+from dataclasses import dataclass
 from functools import lru_cache
 
 import pandas as pd
 from anyascii import anyascii
+
+
+@dataclass(frozen=True)
+class TherapyComponent:
+    """Aliases for one therapy component and whether its inclusion is optional."""
+
+    aliases: frozenset[str]
+    optional: bool = False
+
+
+@dataclass(frozen=True)
+class StandardizedTherapy:
+    """Parsed therapy components and whether a broad regimen permits additional drugs."""
+
+    components: tuple[TherapyComponent, ...]
+    allow_additional_components: bool = False
+
 
 TERM_PATT = r"([^[;,()+[\]]|\d\+)+"
 CODE_PATT = r"(\w+|[a-z0-9]+[a-z0-9-]+[a-z0-9]+)"
@@ -460,14 +478,6 @@ def _standardize_combo_drug_name(name) -> list[set[str]]:
     if not _compile_pattern(r"(?<=\d)\+").search(name):
         name = _compile_pattern(r"\sand\s").sub(" + ", name)
 
-    # for matching purposes any +/- drug doesn't need to be matched since it is optional
-    name = _compile_pattern(r"\s+\(\s*(\+/?-\s+[^()]+?)\s*\)$").sub(r" \1", name)
-    m = _compile_pattern(r"^(.+)\s\+/?-\s(.+)$").match(name)
-    if m and not _compile_pattern(r"[+()]").search(m.group(2)):
-        base_combo = _standardize_combo_drug_name(m.group(1))
-        optional_drug = standardize_single_drug_name(m.group(2))
-        return base_combo + [set().union(*base_combo, optional_drug)]
-
     if "+" in name and "[" in name:
         # known combo:
         # drug + drug [code]
@@ -604,8 +614,7 @@ def _standardize_combo_drug_name(name) -> list[set[str]]:
     return [standardize_single_drug_name(name)]
 
 
-@lru_cache(maxsize=4096)
-def standardize_therapy_name(name) -> list[list[str]] | None:
+def _standardize_required_therapy_name(name) -> list[set[str]] | None:
     """Return component alias sets for a therapy description, or None for missing input."""
     if pd.isnull(name):
         return None
@@ -657,6 +666,35 @@ def standardize_therapy_name(name) -> list[list[str]] | None:
         combo.append({n.strip() for n in names})
 
     return combo
+
+
+@lru_cache(maxsize=4096)
+def standardize_therapy_name(name) -> StandardizedTherapy | None:
+    """Parse a therapy string into immutable required and optional components.
+
+    Missing input returns None. Users provide text; this function constructs the
+    parsed representation. A single broad regimen permits additional components.
+    """
+    if pd.isnull(name):
+        return None
+    bold = MD_BOLD_RE.match(name)
+    if bold:
+        name = bold.group(1)
+    normalized = normalize_text(name)
+    normalized = _compile_pattern(r"\s+\(\s*(\+/?-\s+[^()]+?)\s*\)$").sub(r" \1", normalized)
+    optional = _compile_pattern(r"^(.+)\s\+/?-\s(.+)$").match(normalized)
+    if optional and not _compile_pattern(r"[+()]").search(optional.group(2)):
+        base = standardize_therapy_name(optional.group(1))
+        component = TherapyComponent(
+            frozenset(standardize_single_drug_name(optional.group(2))), optional=True
+        )
+        return StandardizedTherapy(base.components + (component,))
+    groups = _standardize_required_therapy_name(name)
+    components = tuple(TherapyComponent(frozenset(group)) for group in groups)
+    broad_regimen = len(components) == 1 and any(
+        alias.casefold().endswith(" regimen") for alias in components[0].aliases
+    )
+    return StandardizedTherapy(components, broad_regimen)
 
 
 def convert_combination_pattern(combination):

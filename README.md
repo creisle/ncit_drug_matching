@@ -110,3 +110,33 @@ poetry run pytest -m integration --ncit-version 26.02d
 ```
 
 `poetry run pytest` runs regular tests and any available integration tests.
+
+## Therapy parsing and matching
+
+Pass therapy descriptions as strings. Parsing creates immutable components with
+alias sets and optional flags automatically:
+
+```python
+from ncit_drug_matching.parse_therapy import standardize_therapy_name
+
+therapy = standardize_therapy_name("RMC-6236 + cetuximab (± mFOLFOX6)")
+for component in therapy.components:
+    print(component.aliases, component.optional)
+```
+
+`therapy.allow_additional_components` identifies a broad regimen such as
+`trastuzumab regimen`. An explicitly listed combination retains its component
+requirements. Missing input returns `None`.
+
+The matching API accepts text columns and performs parsing internally:
+
+```python
+import pandas as pd
+from ncit_drug_matching.graph import NCItGraph
+from ncit_drug_matching.match import match_drugs
+
+data = pd.DataFrame(
+    {"therapy": ["trastuzumab + cisplatin"], "comparison": ["HER2 inhibitor regimen"]}
+)
+results = match_drugs(data, "therapy", "comparison", NCItGraph())
+```
