@@ -433,3 +433,11 @@ def test_relaxed_matching_still_includes_optional_components():
     df = pd.DataFrame([{"first": "trastuzumab (± cisplatin)", "second": "cisplatin"}])
     assert match_drugs(df, "first", "second", graph, enforce_combinations=False) == [True]
     assert match_drugs(df, "second", "first", graph, enforce_combinations=False) == [True]
+
+
+def test_matching_accepts_intent_and_dosage_form_labels():
+    """The text-column API matches qualified drug descriptions to the same drug."""
+    df = pd.DataFrame([{"first": "palliative capecitabine tablets", "second": "capecitabine"}])
+    graph = MockNCItGraph()
+    assert match_drugs(df, "first", "second", graph) == [True]
+    assert match_drugs(df, "second", "first", graph) == [True]

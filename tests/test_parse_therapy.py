@@ -1141,3 +1141,61 @@ def test_regimen_scope_is_explicit():
     explicit = standardize_therapy_name("trastuzumab regimen (trastuzumab + cisplatin)")
     assert not explicit.allow_additional_components
     assert len(explicit.components) == 2
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "palliative capecitabine",
+        "PALLIATIVE capecitabine",
+        "  palliative   capecitabine tablets  ",
+        "capecitabine tablet",
+        "capecitabine tablets",
+        "capecitabine CAPSULES",
+        "capecitabine capsule",
+        "**palliative capecitabine tablets**",
+    ],
+)
+def test_non_drug_qualifiers_are_removed(description):
+    """Known intent and dosage-form labels do not change the represented drug."""
+    expected = StandardizedTherapy((TherapyComponent(frozenset({"capecitabine"})),))
+    assert standardize_therapy_name(description) == expected
+    assert standardize_single_drug_name(description) == {"capecitabine"}
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "palliative capecitabine tablets [C1794]",
+        "palliative capecitabine [C1794] tablets",
+        "capecitabine capsules [C1794]",
+        "e.g., palliative capecitabine tablets [C1794]",
+    ],
+)
+def test_form_removal_preserves_identifiers(description):
+    """Dosage-form labels are removable on either side of a terminal identifier."""
+    assert standardize_therapy_name(description) == StandardizedTherapy(
+        (TherapyComponent(frozenset({"capecitabine", "C1794"})),)
+    )
+
+
+def test_qualifiers_preserve_combination_and_optionality():
+    """Required and optional components retain their roles after label cleanup."""
+    assert standardize_therapy_name(
+        "palliative RMC-6236 tablets + cetuximab (± mFOLFOX6 capsules)"
+    ) == StandardizedTherapy(
+        (
+            TherapyComponent(frozenset({"RMC-6236"})),
+            TherapyComponent(frozenset({"cetuximab"})),
+            TherapyComponent(frozenset({"mFOLFOX6"}), optional=True),
+        )
+    )
+    assert standardize_therapy_name("palliative trastuzumab regimen").allow_additional_components
+
+
+@pytest.mark.parametrize(
+    "name", ["Tabletinib", "Capsule inhibitor", "palliatively named drug", "palliative", "tablets"]
+)
+def test_qualifiers_are_not_removed_inside_names(name):
+    """Only anchored labels with another name remaining are removed."""
+    assert standardize_single_drug_name(name) == {name}

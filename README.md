@@ -113,8 +113,10 @@ poetry run pytest -m integration --ncit-version 26.02d
 
 ## Therapy parsing and matching
 
-Pass therapy descriptions as strings. Parsing creates immutable components with
-alias sets and optional flags automatically:
+Pass therapy descriptions as strings. Parsing removes a leading `palliative`
+qualifier and trailing `tablet`, `tablets`, `capsule`, or `capsules` labels,
+case-insensitively. Drug identifiers and component optionality are preserved.
+Parsing creates immutable components with alias sets and optional flags automatically:
 
 ```python
 from ncit_drug_matching.parse_therapy import standardize_therapy_name
@@ -135,8 +137,9 @@ import pandas as pd
 from ncit_drug_matching.graph import NCItGraph
 from ncit_drug_matching.match import match_drugs
 
-data = pd.DataFrame(
-    {"therapy": ["trastuzumab + cisplatin"], "comparison": ["HER2 inhibitor regimen"]}
-)
+data = pd.DataFrame({
+    "therapy": ["trastuzumab + cisplatin"],
+    "comparison": ["HER2 inhibitor regimen"],
+})
 results = match_drugs(data, "therapy", "comparison", NCItGraph())
 ```

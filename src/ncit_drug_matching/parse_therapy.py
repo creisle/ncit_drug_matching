@@ -280,10 +280,22 @@ def _compile_pattern(patt, **kwargs):
     return re.compile(patt, **kwargs)
 
 
+def _strip_qualifiers(name: str) -> str:
+    """Remove a leading treatment-intent qualifier and terminal oral dosage forms."""
+    name = _compile_pattern(r"^(?:palliative\s+)+(?=\S)", flags=re.IGNORECASE).sub("", name.strip())
+    return (
+        _compile_pattern(
+            r"(?:\s+(?:tablets?|capsules?))+(?=\s*(?:\[[^\[\]]+\])?\s*$)", flags=re.IGNORECASE
+        )
+        .sub("", name)
+        .strip()
+    )
+
+
 def standardize_single_drug_name(name) -> set[str]:
     """Extract normalized names and identifiers for one drug or therapy class."""
     logging.debug(f"standardize_single_drug_name: {name!r}")
-    name = name.strip()
+    name = _strip_qualifiers(name)
     if " + " in name:
         raise AssertionError(f"combination not single drug: {name}")
 
@@ -298,7 +310,7 @@ def standardize_single_drug_name(name) -> set[str]:
     # m = _compile_pattern(r"^(.+)\s\[(c\d+)\]\s*$").match(name)
     # if m:
     #     return standardize_single_drug_name(m.group(1)) | standardize_single_drug_name(m.group(2))
-    name = _compile_pattern(r"^e\.g\.,?").sub("", name).strip()
+    name = _strip_qualifiers(_compile_pattern(r"^e\.g\.,?").sub("", name))
     name = _compile_pattern(r"\s\s+").sub(" ", name)
     if _compile_pattern(r"^immune checkpoint inhibit(ion|or|ors)$").match(name):
         return {"immune checkpoint inhibitor"}
@@ -680,6 +692,7 @@ def standardize_therapy_name(name) -> StandardizedTherapy | None:
     bold = MD_BOLD_RE.match(name)
     if bold:
         name = bold.group(1)
+    name = _strip_qualifiers(name)
     normalized = normalize_text(name)
     normalized = _compile_pattern(r"\s+\(\s*(\+/?-\s+[^()]+?)\s*\)$").sub(r" \1", normalized)
     optional = _compile_pattern(r"^(.+)\s\+/?-\s(.+)$").match(normalized)
