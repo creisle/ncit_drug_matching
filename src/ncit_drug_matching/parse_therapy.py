@@ -461,14 +461,12 @@ def _standardize_combo_drug_name(name) -> list[set[str]]:
         name = _compile_pattern(r"\sand\s").sub(" + ", name)
 
     # for matching purposes any +/- drug doesn't need to be matched since it is optional
+    name = _compile_pattern(r"\s+\(\s*(\+/?-\s+[^()]+?)\s*\)$").sub(r" \1", name)
     m = _compile_pattern(r"^(.+)\s\+/?-\s(.+)$").match(name)
     if m and not _compile_pattern(r"[+()]").search(m.group(2)):
         base_combo = _standardize_combo_drug_name(m.group(1))
         optional_drug = standardize_single_drug_name(m.group(2))
-        optional_combo = []
-        for drug in base_combo:
-            optional_combo.append(drug | optional_drug)
-        return base_combo + optional_combo
+        return base_combo + [set().union(*base_combo, optional_drug)]
 
     if "+" in name and "[" in name:
         # known combo:
@@ -626,9 +624,9 @@ def standardize_therapy_name(name) -> list[list[str]] | None:
             name = (name[: len(name) - len(suffix)] + repl).strip()
     m = _compile_pattern(r"^(?P<term>.+)\s+\(e(\.g|x)\.,?(?P<examples>[^()]+)\)$").match(
         name
-    ) or _compile_pattern(r"^(?P<term>[^()]+\+[^()]+)\s+\((?P<examples>[^()]+\+[^()]+)\)$").match(
-        name
-    )
+    ) or _compile_pattern(
+        r"^(?P<term>[^()]+\+[^()]+)\s+\((?P<examples>(?!\s*(?:±|\+/?-))[^()]+\+[^()]+)\)$"
+    ).match(name)
     if m:
         terms = _standardize_combo_drug_name(m.group("term"))
 

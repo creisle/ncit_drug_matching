@@ -16,7 +16,7 @@ from .parse_therapy import (
 )
 from .util import compile_pattern, read_jsonl
 
-CUSTOM_EDGES: list[tuple[Sequence[str]]] = [
+CUSTOM_EDGES: list[Sequence[Sequence[str]]] = [
     # node, parent
     (["c2167"], ["c116534"]),
     (["c133878"], ["c122777"]),
@@ -38,7 +38,11 @@ CUSTOM_EDGES: list[tuple[Sequence[str]]] = [
     (["C155711"], ["c129670"]),  # Anti-HER2 Monoclonal Antibody -> anti-her-2 antibody
     (["Antiestrogen"], ["Antiestrogen therapy"]),
     # https://ipr.bcgsc.ca/report/a9d7a2fb-4da5-45ff-93c0-4d7c93d79b23/analyst-comments
-    (["C187048", "C185417"], ["PRMT5-MTA complex inhibitor"], ["C163968"]),
+    (
+        ["C187048", "C185417", "HSK41959", "ABSK131", "CTS3497"],
+        ["PRMT5-MTA complex inhibitor"],
+        ["C163968"],
+    ),  # https://ascopubs.org/doi/10.1200/JCO.2026.44.16_suppl.e15097 https://aacrjournals.org/cancerres/article/85/8_Supplement_2/LB427/761505/Abstract-LB427-The-MTA-cooperative-PRMT5-inhibitor https://www.annalsofoncology.org/article/S0923-7534(25)02492-5/fulltext
     # https://ipr.bcgsc.ca/report/ce73e9dd-8306-4dba-8b6a-ec416131f697/analyst-comments
     (
         ["C166138", "C192822"],
@@ -68,7 +72,7 @@ CUSTOM_EDGES: list[tuple[Sequence[str]]] = [
     # unclear if C96796 has activity on mutant forms from this but the trial recs it for mutants so for now we are making the assumption
     (["C96796"], ["mutant-specific PIK3CA inhibitor"]),
     # https://www.imrpress.com/journal/FBL/26/12/10.52586/5035
-    [["C1014"], ["YAP1 Inhibitor"]],
+    (["C1014"], ["YAP1 Inhibitor"]),
     # https://www.nature.com/articles/s41598-019-41182-5 and https://evsexplore.semantics.cancer.gov/evsexplore/concept/ncit/C102746
     (["XAV939"], ["tankyrase inhibitor"], ["PARP inhibitor", "WNT Signaling pathway inhibitor"]),
     # https://evsexplore.semantics.cancer.gov/evsexplore/concept/ncit/C318
@@ -139,7 +143,7 @@ CUSTOM_EDGES: list[tuple[Sequence[str]]] = [
             f"KRAS:p.{mut} targeted therapy"
             for mut in ["G12D", "G12R", "G12V", "G12A", "G12C", "G12S", "G13D"]
         ],  # https://evsexplore.semantics.cancer.gov/evsexplore/concept/ncit/C179231 ELI-002 (ELI-002 7P) contains seven KRAS mutated Amph-peptides (Amph-Peptide 7), including G12D, G12R, G12V, G12A, G12C, G12S and G13D.
-        ["KRAS targeted therapy"],
+        ["C228631"],  # C228631: KRAS targeting agent
     ),
     (["PI3K-beta Inhibitor"], ["PI3K Inhibitor"]),
     (
@@ -174,7 +178,8 @@ CUSTOM_EDGES: list[tuple[Sequence[str]]] = [
         ["KRAS:p.G12D inhibitor", "KRAS:p.G12V inhibitor"],
         ["KRAS:p.G12X inhibitor"],
         ["KRAS inhibitor"],
-    ),  # RMC-6236
+        ["C228631"],
+    ),  # RMC-6236. C228631: KRAS targeting agent
     (
         ["C1663"],
         ["therapeutic vaccine"],
@@ -292,6 +297,50 @@ CUSTOM_EDGES: list[tuple[Sequence[str]]] = [
     ),  # https://pubmed.ncbi.nlm.nih.gov/15050915/
     (["C1557", "C1748", "C223", "C1661"], ["DNA Synthesis Inhibitor"]),
     (["HER2 antibody regimen"], ["HER2 inhibitor regimen"]),
+    (["XS-03"], ["C177899"], ["PLK1 modulator"]),
+    (["WEF-001"], ["C213143"]),  # C129823: anti-neoplastic ADC
+    (["MK-4716"], ["C272"]),
+    (["MPD-1"], ["C67502"]),
+    (["bpi-572270", "ASKC189"], ["Pan-RAS Inhibitor"], ["C1902"]),  # C1902: Ras Inhibitor
+    (["ABO2102"], ["C1663"]),  # C1663: Antienoplastic Vaccine
+    (["ABSK211"], ["C217488"]),  # C217488: Pan-KRAS Inhibitor
+    (["BG-85738"], ["Pan-RAS Inhibitor"]),
+    (
+        ["IX001 TCR-T", "KRAS TCR-transduced PBL"],
+        ["C138180"],
+    ),  # C138180: T-cell Receptor-engineered T-cells
+    (["VB15010"], ["C62554"]),  # C62554: PARP inhibitor
+    (["DAT-2645"], ["C224846"]),  # C224846: PARG inhibitor
+    (["NW-101C"], ["PRAME-targeted TCR-T"], ["TCR-T"]),
+    (["GSK3178022"], ["LRP6 bispecific antibody"], ["C202064"]),  # C202064: Wnt pathway inhibitor
+    (["KSH01"], ["TCR-T"]),
+    (["IPN01195"], ["C2336"]),  # C2336: Raf Kinase Inhibitor
+    (
+        ["HSK46256"],
+        ["C220623"],
+    ),  # C220623: PARP1 Inhibitor https://aacrjournals.org/cancerres/article/85/8_Supplement_2/LB014/761407/Abstract-LB014-HSK46256-a-highly-selective-and
+    (
+        ["HSK42360", "C170951", "C92591", "C134967"],
+        ["BRAF-V600 Inhibitor"],
+        ["C155322"],
+    ),  # https://ascopubs.org/doi/10.1200/JCO.2025.43.16_suppl.3109
+    (
+        ["ABSK211"],
+        ["C217488"],
+    ),  # C217488: Pan-KRAS Inhibitor https://www.abbisko.com/newsDetail/253.html
+    (
+        ["ABO2102"],
+        ["KRAS mRNA vaccine"],
+        ["C228631"],  # C228631: KRAS-targetinga agent
+    ),
+    (
+        ["CLSP-5282"],
+        ["C203828", "KRAS:p.G12V targeted agent"],
+    ),  # https://www.clasptx.com/press-release-publications/clasp-therapeutics-unveils-first-in-class-kras-t-cell-engager-clsp-5282-at-aacr-2026
+    (
+        ["HB0045", "HB0038", "HB0039"],
+        ["C203020"],
+    ),  # https://pubmed.ncbi.nlm.nih.gov/39738003/ C203020: CD73 inhibitor
 ]
 
 # non-specific nodes that tend to cause overmatching when using the graph traversal for matching
@@ -302,9 +351,17 @@ EXCLUDE_PARENTS = {"c20401": ["c308"]}
 
 CUSTOM_SYNONYMS = {
     "c2336": ["Raf Inhibitor"],
+    "FXS4640": ["XS-03"],
     "HER2 antibody regimen": [
         "HER2 dual-antibody therapy"
     ],  # there isn't a prefect fit here but this is the closest to a std term we get for this
+    "MPD-1": [
+        "Maleimide-KGDEVD-Doxorubicin"
+    ],  # https://aacrjournals.org/cancerres/article/86/7_Supplement/1320/776983/Abstract-1320-Interim-results-of-clinical-trial
+    "Pooled Mutant KRAS-Targeted Long Peptide Vaccine ": ["kras long peptide vaccine"],
+    "C138180": ["TCR-T"],
+    "ErBB Inhibitor": ["ErBB-family Inhibitor"],
+    "C227669": ["212Pb therapy"],
 }
 
 

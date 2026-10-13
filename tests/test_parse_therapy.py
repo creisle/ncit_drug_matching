@@ -379,6 +379,20 @@ TEST_CASES = [
         ],
     ),
 ]
+TEST_CASES += [
+    (
+        f"RMC-6236 + cetuximab {suffix}",
+        [{"RMC-6236"}, {"cetuximab"}, {"mFOLFOX6", "RMC-6236", "cetuximab"}],
+    )
+    for suffix in [
+        "(+- mFOLFOX6)",
+        "(+/- mFOLFOX6)",
+        "( +/- mFOLFOX6 )",
+        "± mFOLFOX6",
+        "+- mFOLFOX6",
+        "+/- mFOLFOX6",
+    ]
+]
 
 
 @pytest.mark.parametrize("input,output", TEST_CASES)
