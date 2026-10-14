@@ -1199,3 +1199,89 @@ def test_qualifiers_preserve_combination_and_optionality():
 def test_qualifiers_are_not_removed_inside_names(name):
     """Only anchored labels with another name remaining are removed."""
     assert standardize_single_drug_name(name) == {name}
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "capecitabine trial",
+        "capecitabine clinical trial",
+        "capecitabine CLINICAL TRIAL",
+        "capecitabine clinical   trial",
+        "palliative capecitabine tablets clinical trial",
+    ],
+)
+def test_trial_suffixes_are_removed(description):
+    """Terminal trial labels do not alter the parsed therapy name."""
+    assert standardize_therapy_name(description) == StandardizedTherapy(
+        (TherapyComponent(frozenset({"capecitabine"})),)
+    )
+    assert standardize_single_drug_name(description) == {"capecitabine"}
+
+
+@pytest.mark.parametrize(
+    "description", ["capecitabine clinical trial [C1794]", "capecitabine [C1794] trial"]
+)
+def test_trial_suffixes_preserve_codes(description):
+    """Trial suffixes can precede or follow a terminal drug identifier."""
+    assert standardize_therapy_name(description) == StandardizedTherapy(
+        (TherapyComponent(frozenset({"capecitabine", "C1794"})),)
+    )
+
+
+def test_trial_cleanup_preserves_component_flags():
+    """Each required or optional component is cleaned without changing its role."""
+    assert standardize_therapy_name(
+        "RMC-6236 trial + cetuximab clinical trial (± mFOLFOX6 trial)"
+    ) == StandardizedTherapy(
+        (
+            TherapyComponent(frozenset({"RMC-6236"})),
+            TherapyComponent(frozenset({"cetuximab"})),
+            TherapyComponent(frozenset({"mFOLFOX6"}), optional=True),
+        )
+    )
+
+
+def test_trial_word_inside_name_is_preserved():
+    """Cleanup must not remove a nonterminal word or a substring of a name."""
+    assert standardize_single_drug_name("Trial inhibitor") == {"Trial inhibitor"}
+    assert standardize_single_drug_name("Antitrial") == {"Antitrial"}
+
+
+@pytest.mark.parametrize(
+    "description,aliases",
+    [
+        ("Pan-RAS / RAS(ON) inhibitor", {"Pan-RAS inhibitor", "RAS(ON) inhibitor"}),
+        (
+            "Pan-RAS / RAS(ON) pathway inhibitor",
+            {"Pan-RAS pathway inhibitor", "RAS(ON) pathway inhibitor"},
+        ),
+    ],
+)
+def test_spaced_slash_targets_share_therapy_suffix(description, aliases):
+    """Each alternative target keeps the complete suffix and its state annotation."""
+    assert standardize_therapy_name(description) == StandardizedTherapy(
+        (TherapyComponent(frozenset(aliases)),)
+    )
+
+
+def test_parenthesized_target_alias_shares_inhibitor_suffix():
+    """Both target names retain the inhibitor suffix following the parentheses."""
+    assert standardize_single_drug_name("Pan-RAF (RAF-dimer) inhibitor") == {
+        "Pan-RAF inhibitor",
+        "RAF-dimer inhibitor",
+    }
+
+
+def test_combination_examples_allow_parenthesized_target_aliases():
+    """Drug examples align with the two components despite an internal target alias."""
+    assert standardize_therapy_name(
+        "Pan-RAF (RAF-dimer) inhibitor + MEK inhibitor (naporafenib + trametinib)"
+    ) == StandardizedTherapy(
+        (
+            TherapyComponent(
+                frozenset({"Pan-RAF inhibitor", "RAF-dimer inhibitor", "naporafenib"})
+            ),
+            TherapyComponent(frozenset({"MEK inhibitor", "trametinib"})),
+        )
+    )

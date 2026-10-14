@@ -281,11 +281,12 @@ def _compile_pattern(patt, **kwargs):
 
 
 def _strip_qualifiers(name: str) -> str:
-    """Remove a leading treatment-intent qualifier and terminal oral dosage forms."""
+    """Remove a leading treatment-intent qualifier and terminal format or trial labels."""
     name = _compile_pattern(r"^(?:palliative\s+)+(?=\S)", flags=re.IGNORECASE).sub("", name.strip())
     return (
         _compile_pattern(
-            r"(?:\s+(?:tablets?|capsules?))+(?=\s*(?:\[[^\[\]]+\])?\s*$)", flags=re.IGNORECASE
+            r"(?:\s+(?:tablets?|capsules?|(?:clinical\s+)?trial))+(?=\s*(?:\[[^\[\]]+\])?\s*$)",
+            flags=re.IGNORECASE,
         )
         .sub("", name)
         .strip()
@@ -371,6 +372,17 @@ def standardize_single_drug_name(name) -> set[str]:
         if name.startswith(prefix):
             name = (repl + name[len(prefix) :]).strip()
 
+    # A parenthesized target alias shares the following therapy suffix.
+    m = _compile_pattern(
+        r"^(?P<target>[\w-]+(?:\([^()]+\))?)\s+\((?P<alias>[\w-]+)\)"
+        r"\s+(?P<suffix>(?:pathway\s+)?inhibitor(?:\s+regimen)?)$",
+        flags=re.IGNORECASE,
+    ).match(name)
+    if m:
+        return standardize_single_drug_name(
+            m.group("target") + " " + m.group("suffix")
+        ) | standardize_single_drug_name(m.group("alias") + " " + m.group("suffix"))
+
     # split by brackets first
     m = _compile_pattern(r"^(.+)\s+\(((.+\s.+)|[^()]+)\)\s*$").match(name)
     if m:
@@ -437,6 +449,21 @@ def standardize_single_drug_name(name) -> set[str]:
                 result.update(standardize_single_drug_name(prefix + term + suffix))
 
             return result
+
+    # A shared suffix applies to every spaced-slash target, including state annotations.
+    target = r"[\w-]+(?:\([^()]+\))?"
+    m = _compile_pattern(
+        r"^(?P<targets>" + target + r"(?:\s+/\s+" + target + r")+)"
+        r"\s+(?P<suffix>(?:pathway\s+)?inhibitor(?:\s+regimen)?)$",
+        flags=re.IGNORECASE,
+    ).match(name)
+    if m:
+        return set().union(
+            *[
+                standardize_single_drug_name(term + " " + m.group("suffix"))
+                for term in _compile_pattern(r"\s+/\s+").split(m.group("targets"))
+            ]
+        )
 
     names = set([name])
     # x or y
@@ -646,7 +673,7 @@ def _standardize_required_therapy_name(name) -> list[set[str]] | None:
     m = _compile_pattern(r"^(?P<term>.+)\s+\(e(\.g|x)\.,?(?P<examples>[^()]+)\)$").match(
         name
     ) or _compile_pattern(
-        r"^(?P<term>[^()]+\+[^()]+)\s+\((?P<examples>(?!\s*(?:±|\+/?-))[^()]+\+[^()]+)\)$"
+        r"^(?P<term>.+\+.+)\s+\((?P<examples>(?!\s*(?:±|\+/?-))[^()]+\+[^()]+)\)$"
     ).match(name)
     if m:
         terms = _standardize_combo_drug_name(m.group("term"))

@@ -316,9 +316,9 @@ CUSTOM_EDGES: list[Sequence[Sequence[str]]] = [
     (["KSH01"], ["TCR-T"]),
     (["IPN01195"], ["C2336"]),  # C2336: Raf Kinase Inhibitor
     (
-        ["HSK46256"],
+        ["HSK46256", "VB15010"],
         ["C220623"],
-    ),  # C220623: PARP1 Inhibitor https://aacrjournals.org/cancerres/article/85/8_Supplement_2/LB014/761407/Abstract-LB014-HSK46256-a-highly-selective-and
+    ),  # C220623: PARP1 Inhibitor https://aacrjournals.org/cancerres/article/85/8_Supplement_2/LB014/761407/Abstract-LB014-HSK46256-a-highly-selective-and https://clinicaltrials.gov/study/NCT06819215
     (
         ["HSK42360", "C170951", "C92591", "C134967"],
         ["BRAF-V600 Inhibitor"],
@@ -341,6 +341,10 @@ CUSTOM_EDGES: list[Sequence[Sequence[str]]] = [
         ["HB0045", "HB0038", "HB0039"],
         ["C203020"],
     ),  # https://pubmed.ncbi.nlm.nih.gov/39738003/ C203020: CD73 inhibitor
+    (
+        ["ASN-3186"],
+        ["C212986"],
+    ),  # C212986: USP1 inhibitor https://aacrjournals.org/cancerres/article/84/6_Supplement/7147/738930/Abstract-7147-ASN-3186-is-a-potent-and-selective
 ]
 
 # non-specific nodes that tend to cause overmatching when using the graph traversal for matching
@@ -362,6 +366,7 @@ CUSTOM_SYNONYMS = {
     "C138180": ["TCR-T"],
     "ErBB Inhibitor": ["ErBB-family Inhibitor"],
     "C227669": ["212Pb therapy"],
+    "S241656": ["BDTX-4933"],
 }
 
 
