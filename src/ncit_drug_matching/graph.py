@@ -21,7 +21,9 @@ class NCItGraph:
         from .cache import read_build_metadata
 
         self.build_metadata = read_build_metadata(filename)
-        self.ncit_version = self.build_metadata.get("ncit_version") if self.build_metadata else None
+        self.ncit_version = (
+            self.build_metadata.get("ncit_version") if self.build_metadata else None
+        )
         self.filename = filename
         self.md5checksum = None
         df = read_jsonl(filename)
@@ -30,6 +32,7 @@ class NCItGraph:
         self.node2preferred_name = {}
         self.code2name: dict[str, set[str]] = {}
         self.name2code: dict[str, set[str]] = {}
+        self.code2definition: dict[str, str] = {}
         self.g = nx.DiGraph()
 
         print(df.columns.tolist())
@@ -39,6 +42,13 @@ class NCItGraph:
         df["names"] = df.names.apply(lambda names: filter_code_names(names, all_codes))
 
         for _, row in df.iterrows():
+            definitions = row.get("definitions")
+            if isinstance(definitions, dict):
+                self.code2definition.update(
+                    (code.casefold(), definition)
+                    for code, definition in definitions.items()
+                    if isinstance(definition, str) and definition.strip()
+                )
             for name in row["names"]:
                 self.term2node.setdefault(name, set()).add(row["group_id"])
 
@@ -79,6 +89,10 @@ class NCItGraph:
             return self.node2preferred_name[node]
         return default_value
 
+    def get_definition(self, code: str, default_value=None):
+        """Return a code's definition (case-insensitive), or the fallback if unavailable."""
+        return self.code2definition.get(code.casefold(), default_value)
+
     def expand_terms(self, terms: Iterable[str]) -> set[str]:
         """Return input terms and all synonyms associated with their mapped graph nodes."""
         if isinstance(terms, str):
@@ -92,7 +106,7 @@ class NCItGraph:
     def shortest_paths(
         self, drug_names1: Iterable[str], drug_names2: Iterable[str]
     ) -> list[list[str]]:
-        """Return directed shortest paths between all nodes mapped from the two term collections."""
+        """Return directed shortest paths between all nodes mapped from the two term collections. Inludes the src and dst"""
         if isinstance(drug_names1, str):
             raise ValueError("drug_names1 should be a set not a string")
         if isinstance(drug_names2, str):
@@ -125,8 +139,9 @@ class NCItGraph:
         drug_names1: Iterable[str],
         drug_names2: Iterable[str],
         distance_restriction: int | None = None,
-    ) -> set[tuple[str, int, int]]:
-        """Return common ancestor names and path lengths, including each endpoint in the lengths.
+    ) -> list[tuple[str, int, int]]:
+        """Return common ancestor names (preferred) and path lengths, including each endpoint in the lengths.
+        Orders result by ascending total distance
 
         Args:
             distance_restriction: Keep ancestors whose shorter path length does not exceed this value.
@@ -166,11 +181,15 @@ class NCItGraph:
         result = sorted(result, key=lambda x: (min(x[1:]), max(x[1:])))
         if distance_restriction is not None:
             result = [r for r in result if min(r[1:]) <= distance_restriction]
-        result = {(self.node2preferred_name.get(c, c), d1, d2) for (c, d1, d2) in result}
-        return result
+        result = {
+            (self.node2preferred_name.get(c, c), d1, d2) for (c, d1, d2) in result
+        }
+        return sorted(result, key=lambda x: sum([x[1], x[2]]))
 
-    def more_specific(self, input_terms: Iterable[str], maxdepth: int | None = None) -> set[str]:
-        """Expand aliases and generated children, then return descendant terms up to maxdepth."""
+    def more_specific(
+        self, input_terms: Iterable[str], maxdepth: int | None = None
+    ) -> set[str]:
+        """Expand aliases and generated children, then return descendant terms up to maxdepth. Returns term names"""
         if isinstance(input_terms, str):
             raise ValueError("input_terms must be a list or set")
         therapies = self.expand_terms(input_terms)
@@ -192,7 +211,12 @@ class NCItGraph:
                         nodes.update(nx.descendants(self.g, node))
                     else:
                         nodes.update(
-                            {child for _, child in nx.bfs_edges(self.g, node, depth_limit=maxdepth)}
+                            {
+                                child
+                                for _, child in nx.bfs_edges(
+                                    self.g, node, depth_limit=maxdepth
+                                )
+                            }
                         )
 
         result = terms_to_follow
@@ -201,8 +225,10 @@ class NCItGraph:
 
         return result
 
-    def less_specific(self, input_terms: Iterable[str], maxdepth: int | None = None) -> set[str]:
-        """Expand aliases and generated parents, then return ancestor terms up to maxdepth."""
+    def less_specific(
+        self, input_terms: Iterable[str], maxdepth: int | None = None
+    ) -> set[str]:
+        """Expand aliases and generated parents, then return ancestor terms up to maxdepth. Returns term names"""
         if isinstance(input_terms, str):
             raise ValueError("input_terms must be a list or set")
         therapies = self.expand_terms(input_terms)

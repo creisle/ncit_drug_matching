@@ -194,7 +194,7 @@ def simplify_ncit(owl, flat, output):
 
     # now merge the flat file and the OWL file
 
-    df = pd.concat([df, flat_df[["id", "name", "synonyms", "parents", "type"]]])
+    df = pd.concat([df, flat_df[["id", "name", "synonyms", "parents", "type", "definition"]]])
 
     print(df[df["id"] == "C1844"][["parents"]])
 
@@ -210,6 +210,7 @@ def simplify_ncit(owl, flat, output):
                 "synonyms": dedup_list,
                 "type": dedup_list,
                 "name": "first",
+                "definition": "first",
             }
         )
         .reset_index()

@@ -139,6 +139,7 @@ def preprocess_ncit(input, output):
         .agg(
             {
                 "name": "first",
+                **({"definition": "first"} if "definition" in df.columns else {}),
                 "synonyms": "first",
                 "xrefs": "first",
                 "type": "unique",

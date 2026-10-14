@@ -143,3 +143,12 @@ data = pd.DataFrame({
 })
 results = match_drugs(data, "therapy", "comparison", NCItGraph())
 ```
+
+### Term definitions
+
+Graph records include a `definitions` mapping keyed by original lowercase NCIT codes.
+Use `ncit.get_definition("C1844")` or `ncit.code2definition` to retrieve definitions.
+Lookup accepts either code case and returns `None` (or `default_value`) when absent.
+Definitions retain source text and remain separate for merged nodes. Older graph
+files still load without definitions; delete the cached graph file and rebuild
+to populate the store using the existing source files.

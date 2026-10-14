@@ -408,13 +408,20 @@ def load_drug_graph(ncit_file, custom_edges=[]):
     """Build grouped drug graph records from preprocessed NCIT data and optional custom paths.
 
     Returns:
-        A dataframe containing group_id, codes, names, preferred_name, and parent codes.
+        A dataframe containing group_id, codes, names, preferred_name, parent codes,
+        and definitions keyed by the original term codes.
     """
     df = read_jsonl(ncit_file)
     df["id"] = df["id"].str.casefold()
     df = df[~df["id"].isin(EXCLUDE_NODES)]
     assert df["id"].isna().sum() == 0
 
+    # Keep definitions attached to original codes even when graph nodes are collapsed.
+    definitions = {
+        row["id"]: row["definition"]
+        for _, row in df.iterrows()
+        if isinstance(row.get("definition"), str) and row["definition"].strip()
+    }
     g = nx.DiGraph()
 
     def add_edge(src, tgt):
@@ -642,7 +649,13 @@ def load_drug_graph(ncit_file, custom_edges=[]):
         names = code2name[node]
         preferred_name = preferred_names[node]
         rows.append(
-            {"parents": parents, "names": names, "preferred_name": preferred_name, "codes": node}
+            {
+                "parents": parents,
+                "names": names,
+                "preferred_name": preferred_name,
+                "codes": node,
+                "definitions": {node: definitions[node]} if node in definitions else {},
+            }
         )
 
     result_df = pd.DataFrame.from_records(rows)
@@ -660,11 +673,21 @@ def load_drug_graph(ncit_file, custom_edges=[]):
         """Combine non-missing collections into a sorted list of unique values."""
         return sorted(set(itertools.chain.from_iterable(list_of_lists.dropna())))
 
+    def agg_definitions(mappings):
+        """Preserve each original code's definition in a collapsed graph record."""
+        return {code: definition for mapping in mappings for code, definition in mapping.items()}
+
     result_df = (
         result_df.sort_values(["codes"])
         .groupby("group_id")
         .agg(
-            {"parents": agg_lists, "names": agg_lists, "codes": "unique", "preferred_name": "first"}
+            {
+                "parents": agg_lists,
+                "names": agg_lists,
+                "codes": "unique",
+                "preferred_name": "first",
+                "definitions": agg_definitions,
+            }
         )
         .reset_index()
     )

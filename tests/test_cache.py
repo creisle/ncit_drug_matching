@@ -138,7 +138,7 @@ def ncit_sources():
         ]:
             graph.add((ncit[code], prop, Literal(value)))
         flat.append(
-            "\t".join([code, str(ncit[code]), "C999", synonym, "", name, "", semantic_type, ""])
+            "\t".join([code, str(ncit[code]), "C999", synonym, f"Definition for {name}." if code != "C5" else "", name, "", semantic_type, ""])
         )
     graph.add((ncit.C1, RDFS.subClassOf, ncit.C999))
     for prop, target in [
@@ -181,6 +181,9 @@ def test_download_build_and_default_graph_loading(monkeypatch, tmp_path, hardlin
     checksum = graph.get_md5checksum()
     assert NCItGraph(cache_dir=tmp_path, ncit_version=RELEASE).get_md5checksum() == checksum
     assert graph.ncit_version == RELEASE
+    assert graph.get_definition("C1") == "Definition for Test Drug."
+    assert graph.get_definition("c1") == "Definition for Test Drug."
+    assert graph.get_definition("C5") is None
     metadata = json.loads((tmp_path / RELEASE / cache.BUILD_FILENAME).read_text())
     assert metadata == graph.build_metadata
     assert metadata["package_version"] == "0.1.0"
